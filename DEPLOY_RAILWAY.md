@@ -12,6 +12,24 @@ Example shape only (never commit real values):
 
 `{"ugamap":"<random-key>","ugaship":"<random-key>","warehouse":"<random-key>"}`
 
+## Generic NEXUS destination dispatch
+
+The generic worker dispatches only to destinations explicitly configured in both maps:
+
+- `PULSAR_TARGET_URLS_JSON` — allow-listed destination base URLs keyed by canonical system ID.
+- `PULSAR_TARGET_TOKENS_JSON` — destination-specific JANUS bearer tokens keyed by the same system ID.
+
+Example shapes only (never commit real values):
+
+```json
+PULSAR_TARGET_URLS_JSON={"UNG-HORUS":"https://horus.example"}
+PULSAR_TARGET_TOKENS_JSON={"UNG-HORUS":"<short-lived-JANUS-service-token>"}
+```
+
+The worker posts to `/v1/nexus/inbound`, preserves event metadata, and uses durable queue leases to avoid concurrent dispatch by multiple worker instances. Do not configure arbitrary or user-supplied URLs. Configure tokens through the deployment secret manager and rotate them. `MACHINE_MIND_BASE_URL` remains a legacy URL fallback, but `MACHINE_MIND_NEXUS_TOKEN` is required for authenticated delivery.
+
+Only configured targets can be dispatched. Unconfigured destinations are moved to the DLQ with a stable reason; configure and explicitly redrive after correcting the target mapping.
+
 ## Persistent storage
 
 The current server defaults to SQLite (`data_relay.db`). Attach a Railway persistent volume and set:
