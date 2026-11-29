@@ -172,7 +172,7 @@ class SQLiteDeliveryStore:
             if row:
                 c.execute("UPDATE delivery_queue SET status='delivered',last_error=NULL,lease_owner=NULL,lease_until=NULL WHERE message_id=?", (message_id,))
                 c.execute("UPDATE delivery_idempotency SET state='delivered',updated_at=? WHERE idempotency_key=?",
-                          (datetime.now(timezone.utc).isoformat(), row["idempotency_key"]))
+                          (datetime.now(timezone.utc).isoformat(), row["idempotency_key"] or message_id))
             c.execute("COMMIT")
         finally:
             c.close()
