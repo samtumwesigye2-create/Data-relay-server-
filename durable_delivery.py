@@ -1,11 +1,13 @@
-"""PULSAR durable-delivery primitives.
-PULSAR owns transport reliability: idempotency, retry scheduling, DLQ and fan-out planning.
-Storage adapter is deliberately injected so production can use the existing durable backend.
-"""
+"""PULSAR durable-delivery primitives."""
 from dataclasses import dataclass, field
 from datetime import datetime, timezone, timedelta
 from typing import Any, Protocol
 from uuid import uuid4
+
+
+class DuplicateDelivery(Exception):
+    """The logical idempotency key is already owned by another delivery."""
+
 
 @dataclass
 class Delivery:
@@ -22,10 +24,12 @@ class Delivery:
     next_attempt_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     last_error: str | None = None
 
+
 class DeliveryStore(Protocol):
     def seen(self, key: str) -> bool: ...
     def save(self, delivery: Delivery) -> None: ...
     def dead_letter(self, delivery: Delivery) -> None: ...
+
 
 class DeliveryPlanner:
     def __init__(self, store: DeliveryStore):
@@ -36,7 +40,10 @@ class DeliveryPlanner:
         if self.store.seen(key):
             return False
         delivery.priority = max(0, min(100, int(delivery.priority)))
-        self.store.save(delivery)
+        try:
+            self.store.save(delivery)
+        except DuplicateDelivery:
+            return False
         return True
 
     def retry(self, delivery: Delivery, error: str) -> Delivery:
